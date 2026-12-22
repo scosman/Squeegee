@@ -31,7 +31,7 @@ Visual and interaction design for the behavior in `functional_spec.md`. Section 
 - **Dock presence:** Squeegee is menu bar only. While the app window is open, it shows in the Dock and Cmd-Tab. When the window closes, it goes back to menu bar only.
 - **Cmd-Q** closes the main window (same as clicking the close button) instead of quitting the app. Quitting is only via the menu bar "Quit Squeegee" item.
 - **User-initiated launch** (Dock, Finder, Spotlight, Launchpad, `open`, Xcode Run) opens the app window at the current route (Settings after onboarding; Onboarding before). This applies to both cold launch and reopen while running.
-- **Login-item launch** (system starts the app at login via `SMAppService.mainApp`) is silent: menu bar only, no window. Detected via `keyAELaunchedAsLogInItem` in the `kAEOpenApplication` Apple event.
+- **Login-item launch** (system starts the app at login via `SMAppService.mainApp`) is silent: menu bar only, no window. Detected via the `keyAELaunchedAsLogInItem` value of `keyAEPropData` in the `kAEOpenApplication` Apple event.
 - Opening the app again (Finder, Spotlight, Launchpad) while it runs opens the app window at the Settings route (§8.3). During onboarding, it opens the onboarding.
 
 ## 3. Menu Bar

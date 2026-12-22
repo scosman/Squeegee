@@ -10,22 +10,6 @@ import SystemBridge
 
 private let logger = Logger(subsystem: "net.scosman.squeegee", category: "AppDelegate")
 
-/// Reads the `keyAELaunchedAsLogInItem` ('lgit') descriptor from the
-/// current `kAEOpenApplication` Apple event.
-///
-/// Must be called during `applicationDidFinishLaunching` — the event is
-/// only accessible synchronously within AppKit's launch notifications.
-/// Returns `nil` when the descriptor is absent. See `LaunchClassifier`
-/// for how that maps to a launch kind.
-private func readLoginItemDescriptor() -> Bool? {
-    guard let event = NSAppleEventManager.shared().currentAppleEvent else {
-        return nil
-    }
-    return event.paramDescriptor(
-        forKeyword: AEKeyword(keyAELaunchedAsLogInItem)
-    )?.booleanValue
-}
-
 /// The composition root. Creates the Store, ports, and AppCore, then starts
 /// the engine. Manages the main window's visibility and the app's activation
 /// policy (architecture section 6).
@@ -65,17 +49,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             registerSelfCheckObservers()
         #endif
 
-        // Classify this launch before starting the engine; the Apple
-        // event descriptor is only valid during applicationDidFinishLaunching.
-        let descriptorValue = readLoginItemDescriptor()
-        let launchKind = LaunchClassifier.classify(
-            loginItemDescriptorValue: descriptorValue
-        )
-        let kindLabel = launchKind == .user ? "user" : "loginItem"
-        let descriptorLabel = descriptorValue.map { String($0) } ?? "nil"
-        logger.info(
-            "Launch classified: kind=\(kindLabel, privacy: .public), descriptor=\(descriptorLabel, privacy: .public)"
-        )
+        // The login item is the only thing that starts Squeegee at login.
+        // Without this, "Reopen windows when logging back in" can also
+        // relaunch the app, and that launch has no login-item mark, so it
+        // would open the window. AppKit documents this as a one-time call
+        // for apps that have their own launch mechanism.
+        NSApp.disableRelaunchOnLogin()
+
+        let launchKind = classifyLaunch()
 
         // Start the engine
         Task { @MainActor in
@@ -101,6 +82,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     // MARK: - Launch helpers
+
+    /// Classifies this launch from the current Apple event.
+    ///
+    /// Must be called synchronously during `applicationDidFinishLaunching`;
+    /// the launch event is not current before or after it.
+    private func classifyLaunch() -> LaunchClassifier.LaunchKind {
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let kind = LaunchClassifier.classify(launchEvent: event)
+
+        // Logged at `.notice` so the entry persists to disk and can be read
+        // after a login. Only the event ID and launch property are logged.
+        let kindLabel = kind == .user ? "user" : "loginItem"
+        let eventLabel = event.map { NSAppleEventDescriptor(typeCode: $0.eventID).description } ?? "nil"
+        let propLabel = event?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.description ?? "nil"
+        logger.notice(
+            "Launch classified: kind=\(kindLabel, privacy: .public), event=\(eventLabel, privacy: .public), propData=\(propLabel, privacy: .public)"
+        )
+        return kind
+    }
 
     /// Opens the store, or shows an error alert and terminates.
     /// Returns `nil` when the app is about to terminate (architecture section 7).

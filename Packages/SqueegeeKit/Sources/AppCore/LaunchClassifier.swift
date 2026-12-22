@@ -1,13 +1,18 @@
+import CoreServices
+import Foundation
+
 /// Classifies a launch as user-initiated or login-item, and decides
 /// whether the main window should open.
 ///
-/// The detection relies on the `keyAELaunchedAsLogInItem` ('lgit')
-/// descriptor in the `kAEOpenApplication` Apple event. Whether macOS
-/// attaches this descriptor for apps registered via `SMAppService.mainApp`
-/// is unverified on all macOS versions — multiple open-source projects
-/// report the same gap. The classifier therefore **fails open**: when the
-/// descriptor is absent, it treats the launch as user-initiated and shows
-/// the window.
+/// macOS marks a login-item launch, including one registered with
+/// `SMAppService.mainApp`, in the `kAEOpenApplication` Apple event: the
+/// `keyAEPropData` parameter holds the enum code `keyAELaunchedAsLogInItem`
+/// ('lgit'). 'lgit' is that parameter's **value**. It is not a parameter
+/// keyword, so looking it up with `paramDescriptor(forKeyword:)` always
+/// returns `nil`.
+///
+/// The classifier **fails open**: any other event, or no event, is a
+/// user-initiated launch and shows the window.
 ///
 /// Failure modes:
 /// - **False negative** (login launch not detected → window opens):
@@ -25,20 +30,23 @@ public enum LaunchClassifier: Sendable {
         case loginItem
     }
 
-    /// Classify a launch from the Apple event's login-item descriptor.
+    /// Classify a launch from the Apple event that started the app.
     ///
-    /// - Parameter loginItemDescriptorValue: The `booleanValue` of the
-    ///   `keyAELaunchedAsLogInItem` descriptor in the `kAEOpenApplication`
-    ///   event, or `nil` if the descriptor was absent.
-    /// - Returns: `.loginItem` when the descriptor is present and `true`;
+    /// - Parameter launchEvent: `NSAppleEventManager.currentAppleEvent`, read
+    ///   during `applicationDidFinishLaunching`. It is `nil` before then (in
+    ///   `applicationWillFinishLaunching`) and after AppKit handles the event.
+    /// - Returns: `.loginItem` when the event carries the login-item mark;
     ///   `.user` otherwise (fail-open).
-    public static func classify(
-        loginItemDescriptorValue: Bool?
-    ) -> LaunchKind {
-        if loginItemDescriptorValue == true {
-            return .loginItem
+    public static func classify(launchEvent: NSAppleEventDescriptor?) -> LaunchKind {
+        guard let launchEvent,
+              launchEvent.eventClass == AEEventClass(kCoreEventClass),
+              launchEvent.eventID == AEEventID(kAEOpenApplication),
+              let propData = launchEvent.paramDescriptor(forKeyword: AEKeyword(keyAEPropData)),
+              propData.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
+        else {
+            return .user
         }
-        return .user
+        return .loginItem
     }
 
     /// Whether the main window should open for a given launch kind.

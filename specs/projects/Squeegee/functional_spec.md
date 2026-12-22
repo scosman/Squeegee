@@ -184,7 +184,7 @@ The same Suggestions view is available later from Settings → Apps ("Add sugges
 
 ### 7.2 Launch behavior
 
-A user-initiated launch (Dock, Finder, Spotlight, Launchpad, `open`, Xcode Run) opens the main window at the current route: Onboarding if not complete, Settings otherwise. A launch at login (the system starts the app via `SMAppService.mainApp`) is silent: menu bar only, no window. The login-item launch is detected via the `keyAELaunchedAsLogInItem` descriptor in the `kAEOpenApplication` Apple event.
+A user-initiated launch (Dock, Finder, Spotlight, Launchpad, `open`, Xcode Run) opens the main window at the current route: Onboarding if not complete, Settings otherwise. A launch at login (the system starts the app via `SMAppService.mainApp`) is silent: menu bar only, no window. The login-item launch is detected via the `keyAELaunchedAsLogInItem` value of the `keyAEPropData` parameter in the `kAEOpenApplication` Apple event. Squeegee opts out of the system's "Reopen windows when logging back in", so the Launch at login setting alone decides whether it starts at login.
 
 ## 8. Menu Bar
 
